@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz App - Neon Glow</title>
+<script type="text/javascript" nonce="8c58abe1ce27495985452da3d42" src="//local.adguard.org?ts=1755326898367&amp;type=content-script&amp;dmn=api.netlify.com&amp;url=https%3A%2F%2Fapi.netlify.com%2Fapi%2Fv1%2Fdeploys%2F68a085328a6e193c5799cb8d%2Ffiles%2Findex.html&amp;app=com.android.chrome&amp;css=3&amp;js=1&amp;rel=1&amp;rji=1&amp;sbe=1"></script>
+<script type="text/javascript" nonce="8c58abe1ce27495985452da3d42" src="//local.adguard.org?ts=1755326898367&amp;name=AdGuard%20Extra&amp;type=user-script"></script><link href="https://fonts.googleapis.com/css?family=Orbitron:700&display=swap" rel="stylesheet">
+<style>
+/* Neon Glow Theme */
+body {
+    background: radial-gradient(circle at 80% 20%, #291c6e 0%, #00167d 65%, #060620 100%);
+    min-height: 100vh;
+    margin: 0;
+    font-family: 'Orbitron', 'Poppins', sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+}
+.quiz-container {
+    max-width: 500px;
+    width: 100%;
+    background: rgba(20,24,52,0.9);
+    border-radius: 24px;
+    box-shadow: 0 0 35px 8px #2c08ff55, 0 8px 50px #4300b540;
+    overflow: hidden;
+    animation: neonPop 1s cubic-bezier(.44,.56,.57,1.4);
+}
+.title {
+    background: linear-gradient(90deg, #9900ff 35%, #2debb0 100%);
+    color: #fff;
+    text-shadow: 0 0 18px #53ffed, 0 0 8px #ab29ff;
+    padding: 20px;
+    font-size: 2em;
+    text-align: center;
+    font-weight: bold;
+    animation: glowFade 2s infinite alternate;
+}
+#timer {
+    font-size: 1.1em;
+    text-align: right;
+    color: #32ffd5;
+    margin: 10px 20px;
+    font-weight: bold;
+}
+.card-question {
+    background: linear-gradient(120deg,#181637 85%,#352879 100%);
+    border-left: 7px solid #2debb0;
+    border-radius: 15px;
+    padding: 20px;
+    margin: 14px;
+}
+.card-question .q-num {
+    color: #2debb0;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+.card-question .q-txt {
+    color: #fff;
+    font-size: 1.4em;
+    margin-bottom: 18px;
+}
+.options {
+    display: grid;
+    gap: 14px;
+}
+.option-btn {
+    padding: 20px 16px;
+    font-size: 1.4em;
+    font-weight: bold;
+    background: linear-gradient(90deg,#11095c,#2d3cff);
+    color: #fff;
+    border: 2px solid #db14e6;
+    border-radius: 60px;
+    cursor: pointer;
+    transition: all .25s;
+}
+.option-btn:hover:not(:disabled) {
+    transform: scale(1.05);
+    background: linear-gradient(90deg,#2debb0,#9900ff);
+    color: #fff200;
+}
+.option-btn.correct {
+    background: linear-gradient(90deg,#fff700,#ffcc00);
+    color: #222;
+}
+.option-btn.wrong {
+    background: linear-gradient(90deg,#ff3b30,#c50000);
+    color: #fff;
+}
+.option-btn:disabled { opacity: 0.7; }
+.progress-bar {
+    width: 85%;
+    height: 10px;
+    background: #16125e;
+    border-radius: 10px;
+    margin: 20px auto 0;
+}
+.progress {
+    background: linear-gradient(90deg, #3cfee6, #f187fb);
+    height: 100%;
+    transition: width 0.5s;
+}
+.question-counter {
+    text-align: center;
+    color: #2debb0;
+    font-weight: bold;
+    margin: 10px;
+}
+#result {
+    display: none;
+    text-align: center;
+    color: #fff;
+    padding: 20px;
+}
+.fade-slide-out { animation: fadeSlideOut 0.6s forwards; }
+@keyframes fadeSlideOut { to { opacity: 0; transform: translateY(-20px);}}
+.fade-slide-in { animation: fadeSlideIn 0.6s forwards; }
+@keyframes fadeSlideIn { from { opacity: 0; transform: translateY(20px);} to { opacity: 1; transform: translateY(0);}}
+</style>
+</head>
+<body>
+<div class="quiz-container">
+    <h1 class="title">QUIZ(SYAM PRASAD)</h1>
+    <div id="timer"></div>
+    <div id="quiz"></div>
+    <div class="progress-bar"><div class="progress" id="progress"></div></div>
+    <div class="question-counter" id="question-counter"></div>
+    <div id="result"></div>
+</div>
+
+<script>
+/* ===== CONFIGURATION ===== */
+const CHOICE_COUNT = 4;           // Number of options per question
+const QUESTIONS_PER_GAME = 20;    // Number of questions per game
+const totalTime = 120;            // Quiz time in seconds
+/* ========================= */
+
+/* ===== QUESTIONS ARRAY ===== */
+const questions = [
+  {
+    "question": "'शिक्षक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Teacher",
+      "Farmer",
+      "Driver",
+      "Actor"
+    ],
+    "answer": "Teacher"
+  },
+  {
+    "question": "'किसान' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Farmer",
+      "Nurse",
+      "Clerk",
+      "Singer"
+    ],
+    "answer": "Farmer"
+  },
+  {
+    "question": "'सैनिक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Soldier",
+      "Judge",
+      "Grocer",
+      "Mechanic"
+    ],
+    "answer": "Soldier"
+  },
+  {
+    "question": "'चिकित्सक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Doctor",
+      "Peon",
+      "Pilot",
+      "Musician"
+    ],
+    "answer": "Doctor"
+  },
+  {
+    "question": "'परिचारिका' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Nurse",
+      "Labourer",
+      "Poet",
+      "Driver"
+    ],
+    "answer": "Nurse"
+  },
+  {
+    "question": "'न्यायाधीश' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Judge",
+      "Mason",
+      "Tailor",
+      "Carpenter"
+    ],
+    "answer": "Judge"
+  },
+  {
+    "question": "'चालक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Driver",
+      "Actor",
+      "Auditor",
+      "Cobbler"
+    ],
+    "answer": "Driver"
+  },
+  {
+    "question": "'राजमिस्त्री' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Mason",
+      "Director",
+      "Publisher",
+      "Singer"
+    ],
+    "answer": "Mason"
+  },
+  {
+    "question": "'दलाल' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Broker",
+      "Weaver",
+      "Guard",
+      "Greengrocer"
+    ],
+    "answer": "Broker"
+  },
+  {
+    "question": "'लिपिक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Clerk",
+      "Poet",
+      "Sweeper",
+      "Pilot"
+    ],
+    "answer": "Clerk"
+  },
+  {
+    "question": "'चपरासी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Peon",
+      "Butcher",
+      "Mechanic",
+      "Actor"
+    ],
+    "answer": "Peon"
+  },
+  {
+    "question": "'चौकीदार' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Guard",
+      "Chemist",
+      "Tailor",
+      "Writer"
+    ],
+    "answer": "Guard"
+  },
+  {
+    "question": "'भारीवाहक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Coolie",
+      "Manager",
+      "Director",
+      "Poet"
+    ],
+    "answer": "Coolie"
+  },
+  {
+    "question": "'दर्जी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Tailor",
+      "Scientist",
+      "Singer",
+      "Sweeper"
+    ],
+    "answer": "Tailor"
+  },
+  {
+    "question": "'नाई' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Barber",
+      "Policeman",
+      "Leader",
+      "Pilot"
+    ],
+    "answer": "Barber"
+  },
+  {
+    "question": "'परचून' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Grocer",
+      "Blacksmith",
+      "Clerk",
+      "Publisher"
+    ],
+    "answer": "Grocer"
+  },
+  {
+    "question": "'बुनकर' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Weaver",
+      "Doctor",
+      "Player",
+      "Carpenter"
+    ],
+    "answer": "Weaver"
+  },
+  {
+    "question": "'मोची' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Cobbler",
+      "Advocate",
+      "Writer",
+      "Manager"
+    ],
+    "answer": "Cobbler"
+  },
+  {
+    "question": "'फेरीवाला' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Hawker",
+      "Mechanic",
+      "Goldsmith",
+      "Singer"
+    ],
+    "answer": "Hawker"
+  },
+  {
+    "question": "'नलसाज' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Plumber",
+      "Tailor",
+      "Guard",
+      "Poet"
+    ],
+    "answer": "Plumber"
+  },
+  {
+    "question": "'अंकेक्षक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Auditor",
+      "Sweeper",
+      "Director",
+      "Singer"
+    ],
+    "answer": "Auditor"
+  },
+  {
+    "question": "'चक्कीवाला' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Miller",
+      "Actor",
+      "Peon",
+      "Butcher"
+    ],
+    "answer": "Miller"
+  },
+  {
+    "question": "'लेखक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Writer",
+      "Manager",
+      "Player",
+      "Grocer"
+    ],
+    "answer": "Writer"
+  },
+  {
+    "question": "'कवि' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Poet",
+      "Labourer",
+      "Clerk",
+      "Driver"
+    ],
+    "answer": "Poet"
+  },
+  {
+    "question": "'गायक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Singer",
+      "Butcher",
+      "Pilot",
+      "Mechanic"
+    ],
+    "answer": "Singer"
+  },
+  {
+    "question": "'अभिनेता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Actor",
+      "Policeman",
+      "Leader",
+      "Publisher"
+    ],
+    "answer": "Actor"
+  },
+  {
+    "question": "'निर्देशक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Director",
+      "Carpenter",
+      "Coolie",
+      "Greengrocer"
+    ],
+    "answer": "Director"
+  },
+  {
+    "question": "'खिलाड़ी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Player",
+      "Farmer",
+      "Sweeper",
+      "Mason"
+    ],
+    "answer": "Player"
+  },
+  {
+    "question": "'नेता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Leader",
+      "Poet",
+      "Mechanic",
+      "Butcher"
+    ],
+    "answer": "Leader"
+  },
+  {
+    "question": "'अधिकारी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Officer",
+      "Plumber",
+      "Singer",
+      "Judge"
+    ],
+    "answer": "Officer"
+  },
+  {
+    "question": "'वकील' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Advocate",
+      "Farmer",
+      "Coolie",
+      "Writer"
+    ],
+    "answer": "Advocate"
+  },
+  {
+    "question": "'विमान चालक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Pilot",
+      "Actor",
+      "Mechanic",
+      "Weaver"
+    ],
+    "answer": "Pilot"
+  },
+  {
+    "question": "'विमान परिचारिका' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Airhostess",
+      "Butcher",
+      "Publisher",
+      "Player"
+    ],
+    "answer": "Airhostess"
+  },
+  {
+    "question": "'संवाददाता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Reporter",
+      "Clerk",
+      "Sweeper",
+      "Labourer"
+    ],
+    "answer": "Reporter"
+  },
+  {
+    "question": "'प्रकाशक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Publisher",
+      "Tailor",
+      "Singer",
+      "Goldsmith"
+    ],
+    "answer": "Publisher"
+  },
+  {
+    "question": "'विक्रेता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Salesman",
+      "Auditor",
+      "Guard",
+      "Poet"
+    ],
+    "answer": "Salesman"
+  },
+  {
+    "question": "'लेखन सामग्री विक्रेता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Stationer",
+      "Farmer",
+      "Mechanic",
+      "Nurse"
+    ],
+    "answer": "Stationer"
+  },
+  {
+    "question": "'वैज्ञानिक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Scientist",
+      "Plumber",
+      "Coolie",
+      "Actor"
+    ],
+    "answer": "Scientist"
+  },
+  {
+    "question": "'प्रबंधक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Manager",
+      "Poet",
+      "Tailor",
+      "Driver"
+    ],
+    "answer": "Manager"
+  },
+  {
+    "question": "'कसाई' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Butcher",
+      "Singer",
+      "Sweeper",
+      "Publisher"
+    ],
+    "answer": "Butcher"
+  },
+  {
+    "question": "'संगीतकार' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Musician",
+      "Labourer",
+      "Grocer",
+      "Director"
+    ],
+    "answer": "Musician"
+  },
+  {
+    "question": "'दवा-विक्रेता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Chemist",
+      "Farmer",
+      "Tailor",
+      "Plumber"
+    ],
+    "answer": "Chemist"
+  },
+  {
+    "question": "'अभियंता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Engineer",
+      "Sweeper",
+      "Singer",
+      "Actor"
+    ],
+    "answer": "Engineer"
+  },
+  {
+    "question": "'जौहरी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Jeweller",
+      "Miller",
+      "Poet",
+      "Grocer"
+    ],
+    "answer": "Jeweller"
+  },
+  {
+    "question": "'दूधवाला' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Milkman",
+      "Policeman",
+      "Peon",
+      "Director"
+    ],
+    "answer": "Milkman"
+  },
+  {
+    "question": "'सफाईकर्मी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Sweeper",
+      "Mechanic",
+      "Goldsmith",
+      "Singer"
+    ],
+    "answer": "Sweeper"
+  },
+  {
+    "question": "'माली' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Gardener",
+      "Weaver",
+      "Publisher",
+      "Actor"
+    ],
+    "answer": "Gardener"
+  },
+  {
+    "question": "'मज़दूर' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Labourer",
+      "Poet",
+      "Shopkeeper",
+      "Driver"
+    ],
+    "answer": "Labourer"
+  },
+  {
+    "question": "'मिस्त्री' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Mechanic",
+      "Clerk",
+      "Coolie",
+      "Pilot"
+    ],
+    "answer": "Mechanic"
+  },
+  {
+    "question": "'बढ़ई' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Carpenter",
+      "Writer",
+      "Guard",
+      "Nurse"
+    ],
+    "answer": "Carpenter"
+  },
+  {
+    "question": "'परिचालक' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Conductor",
+      "Farmer",
+      "Butcher",
+      "Singer"
+    ],
+    "answer": "Conductor"
+  },
+  {
+    "question": "'पुलिसकर्मी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Policeman",
+      "Actor",
+      "Sweeper",
+      "Poet"
+    ],
+    "answer": "Policeman"
+  },
+  {
+    "question": "'सुनार' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Goldsmith",
+      "Driver",
+      "Labourer",
+      "Player"
+    ],
+    "answer": "Goldsmith"
+  },
+  {
+    "question": "'लुहार' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Blacksmith",
+      "Teacher",
+      "Singer",
+      "Grocer"
+    ],
+    "answer": "Blacksmith"
+  },
+  {
+    "question": "'ठेकेदार' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Contractor",
+      "Pilot",
+      "Actor",
+      "Poet"
+    ],
+    "answer": "Contractor"
+  },
+  {
+    "question": "'जिल्दसाज' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Bookbinder",
+      "Tailor",
+      "Coolie",
+      "Nurse"
+    ],
+    "answer": "Bookbinder"
+  },
+  {
+    "question": "'दुकानदार' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Shopkeeper",
+      "Grocer",
+      "Leader",
+      "Carpenter"
+    ],
+    "answer": "Shopkeeper"
+  },
+  {
+    "question": "'धोबी' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Washerman",
+      "Weaver",
+      "Singer",
+      "Driver"
+    ],
+    "answer": "Washerman"
+  },
+  {
+    "question": "'सब्ज़ी विक्रेता' के लिए सही अंग्रेज़ी पेशा चुनें।",
+    "options": [
+      "Greengrocer",
+      "Mechanic",
+      "Pilot",
+      "Writer"
+    ],
+    "answer": "Greengrocer"
+  }
+  ];
+/* ========================== */
+
+let remainingQuestions = [], score = 0, answered = 0, currentQuestionIndex = 0;
+let selectedQuestions = [], totalQuestions, timeLeft = totalTime, timerInterval;
+
+function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function getRandomQuestions(count) {
+    if (remainingQuestions.length < count) {
+        remainingQuestions = shuffleArray([...questions]);
+    }
+    const quizSet = remainingQuestions.slice(0, count);
+    remainingQuestions = remainingQuestions.slice(count);
+    return quizSet;
+}
+
+function getLimitedOptions(q) {
+    let wrongOptions = q.options.filter(o => o !== q.answer);
+    wrongOptions = shuffleArray(wrongOptions).slice(0, CHOICE_COUNT - 1);
+    return shuffleArray([q.answer, ...wrongOptions]);
+}
+
+function updateTimerDisplay() {
+    let m = Math.floor(timeLeft / 60), s = timeLeft % 60;
+    document.getElementById('timer').textContent =
+        `Time Left: ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+function startTimer() {
+    updateTimerDisplay();
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerDisplay();
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            showResult(true);
+        }
+    }, 1000);
+}
+
+function updateQuestionCounter() {
+    document.getElementById('question-counter').textContent =
+        `Question ${answered} of ${totalQuestions}`;
+}
+
+function updateProgress() {
+    document.getElementById('progress').style.width = `${(answered / totalQuestions) * 100}%`;
+}
+
+async function showQuestion(index) {
+    const quizDiv = document.getElementById('quiz');
+    if (index >= totalQuestions) {
+        if (quizDiv.firstChild) {
+            quizDiv.firstChild.classList.add('fade-slide-out');
+            await new Promise(r => setTimeout(r, 600));
+        }
+        showResult();
+        return;
+    }
+    if (quizDiv.firstChild) {
+        quizDiv.firstChild.classList.add('fade-slide-out');
+        await new Promise(r => setTimeout(r, 600));
+    }
+    quizDiv.innerHTML = '';
+    const q = selectedQuestions[index];
+    const questionDiv = document.createElement('div');
+    questionDiv.className = 'card-question fade-slide-in';
+    questionDiv.innerHTML = `<span class="q-num">Q${index + 1}.</span><span class="q-txt">${q.question}</span>`;
+    const optionsDiv = document.createElement('div');
+    optionsDiv.className = 'options';
+    getLimitedOptions(q).forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.textContent = opt;
+        btn.onclick = () => checkAnswer(btn, q.answer);
+        optionsDiv.appendChild(btn);
+    });
+    questionDiv.appendChild(optionsDiv);
+    quizDiv.appendChild(questionDiv);
+}
+
+function checkAnswer(button, correctAnswer) {
+    const buttons = button.parentElement.getElementsByTagName('button');
+    for (let btn of buttons) btn.disabled = true;
+    if (button.textContent === correctAnswer) {
+        button.classList.add('correct');
+        score++;
+    } else {
+        button.classList.add('wrong');
+        for (let btn of buttons) if (btn.textContent === correctAnswer) btn.classList.add('correct');
+    }
+    answered++;
+    updateQuestionCounter();
+    updateProgress();
+    setTimeout(() => { currentQuestionIndex++; showQuestion(currentQuestionIndex); }, 900);
+}
+
+function getFeedback(p) {
+    if (p >= 90) return "🌟 Excellent!";
+    else if (p >= 70) return "👍 Very good!";
+    else if (p >= 50) return "👌 Good!";
+    else return "💪 Keep trying!";
+}
+
+function showResult(timeout = false) {
+    clearInterval(timerInterval);
+    const quizDiv = document.getElementById('quiz'); quizDiv.innerHTML = '';
+    const perc = (score / totalQuestions) * 100, feedback = getFeedback(perc);
+    const elapsed = totalTime - timeLeft, m = Math.floor(elapsed / 60), s = elapsed % 60;
+    const resultDiv = document.getElementById('result'); resultDiv.style.display = 'block';
+    resultDiv.innerHTML = `<h2>Your Result</h2>${timeout ? '<p>⏰ Time is up!</p>' : ''}
+    <p>${feedback}</p><p>Score: ${score}/${totalQuestions}</p>
+    <p>Percentage: ${perc.toFixed(1)}%</p>
+    <p>Time Taken: ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}</p>
+    <div style="margin-top:20px;">
+        <button onclick="retakeQuiz()" class="option-btn">🔄 Try Again</button>
+    </div>`;
+}
+
+function retakeQuiz() {
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('progress').style.width = '0';
+    createQuiz();
+}
+
+function createQuiz() {
+    selectedQuestions = getRandomQuestions(QUESTIONS_PER_GAME);
+    totalQuestions = selectedQuestions.length;
+    score = 0; answered = 0; currentQuestionIndex = 0; timeLeft = totalTime;
+    clearInterval(timerInterval);
+    startTimer();
+    showQuestion(currentQuestionIndex);
+    updateQuestionCounter();
+    updateProgress();
+}
+
+window.addEventListener("DOMContentLoaded", createQuiz);
+</script>
+</body>
+</html>
+
